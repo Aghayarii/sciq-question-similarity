@@ -1,0 +1,23 @@
+# Generated files and caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+*.log
+.ipynb_checkpoints/
+*.npy
+*.npz
+.env
+.env.*
+# Model and test outputs produced by local scripts
+*_predictions.csv
+*_comparison.csv
+.DS_Store
+__pycache__/
+*.pyc
+venv/
+.venv/
+.env
+.env.*
+*embedding_cache.jsonl
