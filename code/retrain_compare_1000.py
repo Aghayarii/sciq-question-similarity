@@ -16,10 +16,12 @@ from sklearn.metrics import (accuracy_score, confusion_matrix, f1_score,
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-ROOT = Path(__file__).resolve().parent
-TRAIN_FILE = ROOT / 'training_pairs_1000.csv'
-TEST_FILE = ROOT / 'fresh_test_evaluation_117.csv'
-CACHE_FILE = ROOT / 'nomic_fresh117_embedding_cache.jsonl'  # reuse previous embeddings
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = PROJECT_ROOT / 'data'
+ROOT = PROJECT_ROOT / 'results'  # model predictions and metrics
+TRAIN_FILE = DATA_DIR / 'training_pairs_1000.csv'
+TEST_FILE = DATA_DIR / 'fresh_test_evaluation_117.csv'
+CACHE_FILE = DATA_DIR / 'nomic_fresh117_embedding_cache.jsonl'  # local cache, gitignored
 OLLAMA_URL = 'http://127.0.0.1:11434'
 OLLAMA_MODEL = 'nomic-embed-text'
 VALID_LABELS = {'SIMILAR', 'NOT_SIMILAR'}
@@ -81,7 +83,7 @@ def show_results(model_name, test_rows, probabilities, threshold, filename):
     for key in ('accuracy', 'precision', 'recall', 'f1', 'roc_auc'):
         print(f'{key.upper()}: {result[key]:.3f}')
     print('Confusion matrix [TN FP / FN TP]:\n', confusion_matrix(actual, predicted, labels=[0, 1]))
-    with (ROOT / filename).open('w', newline='', encoding='utf-8') as f:
+    with (Path(__file__).resolve().parent.parent / 'results' / filename).open('w', newline='', encoding='utf-8') as f:
         writer = csv.DictWriter(f, fieldnames=[
             'question1', 'question2', 'actual_label', 'probability_similar',
             'predicted_label', 'correct'])
@@ -242,6 +244,7 @@ def main():
 
     results = [train_character(train, test)]
     results.append(train_nomic(train, test))
+    ROOT.mkdir(parents=True, exist_ok=True)
     summary_path = ROOT / 'sciq_1000_comparison.csv'
     with summary_path.open('w', newline='', encoding='utf-8') as f:
         writer = csv.DictWriter(f, fieldnames=list(results[0]))
