@@ -1,9 +1,12 @@
 from pathlib import Path
 from collections import Counter
 import csv,random,re
-ROOT=Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent / 'data'
 SEED=20261208
 OUT=ROOT/'sciq_test_300_provisional.csv'
+# Preserve the existing, reported evaluation dataset.
+if OUT.exists():
+    raise SystemExit(f'{OUT.name} already exists. Move it aside only if intentionally rebuilding the test set.')
 
 def rows(name):
     with (ROOT/name).open(newline='',encoding='utf-8-sig') as f: return list(csv.DictReader(f))

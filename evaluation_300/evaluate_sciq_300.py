@@ -3,12 +3,16 @@ from collections import Counter
 import csv
 import sys
 import numpy as np
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / 'code'))
 import retrain_compare_1000 as original
 
-ROOT=Path(__file__).resolve().parent
+ROOT = PROJECT_ROOT / 'data'
+RESULTS_DIR = PROJECT_ROOT / 'results'
 TRAIN=ROOT/'training_pairs_1000.csv'
 TEST=ROOT/'sciq_test_300_provisional.csv'
-SUMMARY=ROOT/'sciq_1000_test300_comparison.csv'
+SUMMARY=RESULTS_DIR/'sciq_1000_test300_comparison.csv'
 
 def fail(message):
     raise RuntimeError(message)
@@ -46,6 +50,9 @@ def validate():
 
 def main():
     train,test=validate()
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    if SUMMARY.exists():
+        fail(f'Will not overwrite existing {SUMMARY.name}; save or rename it first')
     base_show=original.show_results
     def save_300(name,rows,probabilities,threshold,filename):
         mapped=('character_1000_test300_predictions.csv' if 'Character' in name
@@ -55,8 +62,6 @@ def main():
     results=[original.train_character(train,test)]
     print('\nCharacter model completed. Evaluating Nomic via locally running Ollama ...')
     results.append(original.train_nomic(train,test))
-    if SUMMARY.exists():
-        fail(f'Will not overwrite existing {SUMMARY.name}; save or rename it first')
     with SUMMARY.open('w',newline='',encoding='utf-8') as f:
         writer=csv.DictWriter(f,fieldnames=['model','training_pairs','test_pairs','threshold','accuracy','precision','recall','f1','roc_auc'])
         writer.writeheader();writer.writerows(results)

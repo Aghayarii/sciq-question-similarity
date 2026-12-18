@@ -1,0 +1,1 @@
+Model prediction and summary CSVs are written here when `python evaluation_300/evaluate_sciq_300.py` is run. The published 300-pair metrics are reported in the PDF; the original complete Nomic prediction log is not included in this repository.

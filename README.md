@@ -1,53 +1,69 @@
-# SciQ: Semantic Similarity Between Science Questions
+# SciQ science-question similarity
 
-**NLP course project — Alireza Aghayari, Hunter College (Fall 2026)**
+**Alireza Aghayari — NLP course, Hunter College (Fall 2026)**
 
-This project investigates whether two scientific questions request the same underlying information, even when they use different wording. It uses questions from [SciQ](https://huggingface.co/datasets/allenai/sciq) and task-specific question-pair annotations. The labels are `SIMILAR` (same scientific intent) and `NOT_SIMILAR` (different requested scientific information, even if the answer or topic overlaps).
+I studied whether two science questions ask for the same scientific information even when the wording differs. My source was the [SciQ dataset](https://huggingface.co/datasets/allenai/sciq). A pair is `SIMILAR` when the questions ask essentially the same thing and `NOT_SIMILAR` when they ask for different facts or properties. Sharing a topic or a short answer is not enough to make two questions similar.
 
-## Methods
+My four-page research report is in [`paper/SciQ_NLP_Report_Alireza_Aghayari.pdf`](paper/SciQ_NLP_Report_Alireza_Aghayari.pdf).
 
-The exploratory comparisons included:
+## Data and labels
 
-| Approach | Earlier exploratory accuracy (97 pairs) |
+I initially developed 37,432 same-answer candidate pairs, then selected and labeled a smaller set for model training. The reported training progression is **758 -> 1,000** pairs (adding 242 pairs). The final `data/training_pairs_1000.csv` contains **430 SIMILAR** and **570 NOT_SIMILAR** labels.
+
+I used ChatGPT and a locally run Qwen model as labeling aids. I report manually checking the 1,000 GPT suggestions and agreeing with 867 (86.7%). The stored CSVs do **not** preserve a separate before/after decision for every pair, so this agreement count cannot be independently reconstructed from the repository. Some retained status fields still describe the original AI-assisted labels; they were not rewritten to imply independent verification.
+
+## Models and reported results
+
+I compared Jaccard word overlap, word TF-IDF, character TF-IDF with Logistic Regression, and pretrained Nomic embeddings with Logistic Regression. The classifier learns from cosine-similarity features, rather than relying on a hand-chosen cosine cutoff. I kept the Nomic embedding model frozen.
+
+| Method | Earlier 97-pair exploratory accuracy |
 | --- | ---: |
-| Jaccard word overlap | 60.8% |
+| Jaccard | 60.8% |
 | Word TF-IDF | 61.9% |
 | Character TF-IDF + Logistic Regression | 77.3% |
-| Pretrained Nomic embeddings + Logistic Regression | 82.5% |
+| Nomic embeddings + Logistic Regression | 82.5% |
 
-The subsequent **300-pair exploratory Nomic evaluation** reported accuracy **84.3%** (253/300), precision **0.720**, recall **0.675**, F1 **0.697**, and ROC-AUC **0.879**; confusion matrix TN=199, FP=21, FN=26, TP=54. The test set included 80 `SIMILAR` and 220 `NOT_SIMILAR` pairs. The 97-pair and 300-pair measurements are from **different evaluation stages**; do not interpret them as identical experimental setups.
+A **separate exploratory evaluation of 300 pairs** (80 SIMILAR, 220 NOT_SIMILAR) reported **84.3% accuracy** (253/300) for Nomic + Logistic Regression, with precision **0.720**, recall **0.675**, F1 **0.697**, and ROC-AUC **0.879**. Confusion matrix: TN=199, FP=21, FN=26, TP=54. These figures are the results reported in the paper; the embedding evaluation was not rerun during GitHub packaging. The test set reuses earlier AI-assisted evaluation material and includes 37 constructed negatives. It is **not** a completely fresh, independently human-labeled test set.
 
-## Annotation methodology
+## Repository contents
 
-The SciQ source did not have pairwise similarity labels. Candidate pairs were generated from questions with common answers, paraphrases, and hard negatives, then labeled with LLM assistance and manual review. The author reports personally reviewing all 1,000 GPT-proposed training labels and agreeing with 867/1,000 (86.7%). The individual final human-vs-GPT review decisions were not separately preserved in the supplied project files, so this agreement figure is self-reported and cannot be independently recomputed from this archive. Scripts and available CSVs preserve auxiliary Qwen/ChatGPT labeling experiments.
+- `code/`: model training, candidate-generation, labeling, and earlier exploratory scripts.
+- `data/`: all uploaded CSVs, including `training_pairs_1000.csv` and `sciq_test_300_provisional.csv`.
+- `evaluation_300/`: 300-pair evaluation and test-set construction scripts.
+- `results/`: destination for generated predictions and summary tables.
+- `paper/`: the same PDF report linked in this repository.
+- `requirements.txt`: Python dependencies for the primary evaluation.
 
-## Repository layout
+## Run the final 300-pair model comparison
 
-- `code/` — training, candidate construction, comparison, annotation and earlier evaluation scripts.
-- `evaluation_300/` — 300-pair exploratory test set, evaluation script, and construction details.
-- `data/` — available candidate lists, working labels, audit files, and preliminary evaluations.
-- `requirements.txt` — Python dependencies.
-
-## Requirements
-
-Python 3.9+ recommended. Install packages:
+From the repository root:
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-Nomic embeddings and Qwen comparisons require a running [Ollama](https://ollama.com/) service. The scripts used the local models `nomic-embed-text` and `qwen2.5:3b` (some exploratory scripts mention other models). Obtain the SciQ source from Hugging Face separately when required.
+Install [Ollama](https://ollama.com/) separately and download the local embedding model:
 
-## Important reproducibility limitation
+```bash
+ollama pull nomic-embed-text
+```
 
-**This repository is a collection of the available project files, not a fully reproducible final release yet.** In particular, the exact merged `training_pairs_1000.csv` required for `retrain_compare_1000.py` and `evaluation_300/evaluate_sciq_300.py` is **not included** among the supplied project files, and local embeddings caches are not available. Some exploratory scripts refer to intermediate CSVs or local directory arrangements absent from this export. To reproduce final scores, add the actual final 1,000-pair training file and verify the full pipeline. Do **not** replace it with the 1,000 unused or candidate examples, as that would change the experiment.
+With Ollama running, run:
 
-The 300-pair evaluation is *exploratory*: it incorporates some earlier reviewed/evaluated questions and constructed negatives. The author reports manual label verification, but the evaluation should not be described as a completely fresh held-out test. The provided script includes checks for exact duplicate and train/test question overlap once the full training CSV is supplied.
+```bash
+python evaluation_300/evaluate_sciq_300.py
+```
 
-## Research report
+This loads the 1,000-pair training set and the 300-pair evaluation set from `data/`, checks for duplicate pairs and exact train/test question overlap, then evaluates Character TF-IDF + Logistic Regression and Nomic embeddings + Logistic Regression. Predictions and the resulting comparison table are written to `results/`. The Nomic stage requires Ollama on the same computer. The script's Character TF-IDF portion was checked independently; the Nomic result requires running that local model.
 
-The four-page ACL-style report was prepared separately in Overleaf. Cite this repository in the report once published.
+The scripts used to *construct* the 300-pair evaluation set are historical: do not overwrite the supplied `data/sciq_test_300_provisional.csv` when checking the results.
 
-## Acknowledgments
+## Limits to reproduction
 
-Source data: [SciQ: Crowdsourced Science Question Answering](https://huggingface.co/datasets/allenai/sciq). The pretrained Nomic embedder was used without updating its weights; Logistic Regression classifiers were trained for the similarity task.
+The final training and 300-pair evaluation datasets **are included**. However, several earlier scripts depend on historical intermediate CSVs such as `training_pairs_ready.csv`, `training_pairs_expanded.csv`, or `candidate_pairs.csv`, which are not all in this upload. Therefore the repository does not reproduce every step from the original raw SciQ corpus. The 97-pair scores and the reported Nomic scores also do not have a complete saved prediction log in this release. For details about model selection, evaluation metrics, and these limitations, see the paper.
+
+## References
+
+- [SciQ — Welbl, Liu, and Gardner (2017)](https://aclanthology.org/W17-4413/)
+- [Nomic Embed — Nussbaum et al. (2024)](https://arxiv.org/abs/2402.01613)
+- [Scikit-learn](https://scikit-learn.org/)
